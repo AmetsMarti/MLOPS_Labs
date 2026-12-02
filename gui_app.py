@@ -13,7 +13,11 @@ image = (
 
 app = modal.App("mlops-labs-gui")
 
-backend = modal.Secret.from_dict({"API_URL": os.environ.get("API_URL", "")})
+API_URL = os.environ.get("API_URL", "")
+if not API_URL:
+    raise RuntimeError("API_URL must be set to deploy the GUI")
+
+backend = modal.Secret.from_dict({"API_URL": API_URL})
 
 
 @app.function(image=image, secrets=[backend], max_containers=1, scaledown_window=120)

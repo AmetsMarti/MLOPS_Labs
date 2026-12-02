@@ -5,7 +5,9 @@ import sys
 
 import modal
 
-DOCKER_IMAGE = os.environ.get("DOCKER_IMAGE", "docker.io/ametslortek/mlops-labs-api:latest")
+DOCKER_IMAGE = os.environ.get(
+    "DOCKER_IMAGE", "docker.io/ametslortek/mlops-labs-api:latest"
+)
 image = modal.Image.from_registry(DOCKER_IMAGE)
 app = modal.App("mlops-labs-api")
 

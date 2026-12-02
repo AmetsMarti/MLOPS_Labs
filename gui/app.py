@@ -7,7 +7,7 @@ import gradio as gr
 import requests
 from PIL import Image
 
-API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
+API_URL = (os.environ.get("API_URL") or "http://localhost:8000").rstrip("/")
 TIMEOUT = float(os.environ.get("API_TIMEOUT", "60"))
 
 
