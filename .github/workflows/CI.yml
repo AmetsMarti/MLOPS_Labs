@@ -8,9 +8,8 @@ on:
   workflow_dispatch:
 
 jobs:
-
-  build:
-    name: Format, lint, type check and test
+  format:
+    name: Check format
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,17 +20,62 @@ jobs:
           enable-cache: true
           python-version: "3.13"
 
-      - name: Install packages
+      - name: Install packages (fails if uv.lock is out of date)
         run: make install
 
       - name: Check format
         run: make format-check
 
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv (with cache of the dependencies)
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Install packages (fails if uv.lock is out of date)
+        run: make install
+
       - name: Lint
         run: make lint
+
+  typecheck:
+    name: Type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv (with cache of the dependencies)
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Install packages (fails if uv.lock is out of date)
+        run: make install
 
       - name: Type check
         run: make typecheck
 
-      - name: Test
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv (with cache of the dependencies)
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Install packages (fails if uv.lock is out of date)
+        run: make install
+
+      - name: Test (with minimum coverage)
         run: make test
