@@ -1,10 +1,11 @@
 SHELL := /bin/bash
 PATH := $(HOME)/.local/bin:$(PATH)
 PORT ?= 8000
+IMAGE ?= mlops-labs-api
 
 SRC := business api cli
 
-.PHONY: install format format-check lint typecheck test run-api refactor all
+.PHONY: install format format-check lint typecheck test run-api docker-build docker-run refactor all
 
 
 install:
@@ -33,6 +34,12 @@ test:
 
 run-api:
 	uv run uvicorn api.api:app --reload --port $(PORT)
+
+docker-build:
+	docker build -t $(IMAGE) .
+
+docker-run:
+	docker run --rm -p $(PORT):8000 $(IMAGE)
 
 refactor: format lint
 
