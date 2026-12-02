@@ -1,11 +1,34 @@
-# MLOPS_Labs
-Development of the lab projects for the MLOPs course
+# MLOps Labs
 
 [![CI](https://github.com/AmetsMarti/MLOPS_Labs/actions/workflows/CI.yml/badge.svg)](https://github.com/AmetsMarti/MLOPS_Labs/actions/workflows/CI.yml)
 
-### RUNNING THE CLI
-Once installed the repository, you can run the CLI using the UV development framework by:
+Image classifier project (Lab 1): business logic, CLI and FastAPI API. Python 3.13 and uv.
+
+## Setup
 
 ```bash
-uv run mlops <group> <command> <arguments>
+make install
 ```
+
+## CLI
+
+```bash
+uv run python -m cli.cli model predict <image_path>
+uv run python -m cli.cli preprocessing resize <image_path> <width> <height>
+```
+
+## API
+
+```bash
+make run-api
+```
+
+Serves on `http://localhost:8000` (`/`, `/docs`, `/health`).
+
+## Checks
+
+```bash
+make all
+```
+
+`format`, `format-check`, `lint`, `typecheck` and `test` are also available individually.
