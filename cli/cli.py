@@ -25,7 +25,9 @@ def resize_cli(image_path, height, width):
     """Resize a image to size x size"""
     try:
         image = Image.open(image_path)
-        click.echo(resize_image(image, width, height))
+        img = resize_image(image, width, height)
+        img.save("resized.jpeg")
+
     except Exception as e:
         click.echo("Error when resizing image: " + str(e))
 
