@@ -3,9 +3,9 @@ PATH := $(HOME)/.local/bin:$(PATH)
 PORT ?= 8000
 IMAGE ?= mlops-labs-api
 
-SRC := business api cli
+SRC := business api cli gui modal_app.py gui_app.py
 
-.PHONY: install format format-check lint typecheck test run-api docker-build docker-run refactor all
+.PHONY: install format format-check lint typecheck test run-api run-gui docker-build docker-run modal-serve modal-deploy refactor all
 
 
 install:
@@ -29,17 +29,26 @@ typecheck:
 	uv run ty check $(SRC)
 
 test:
-	uv run python -m pytest tests -vv --cov=business --cov=api --cov=cli \
+	uv run python -m pytest tests -vv --cov=business --cov=api --cov=cli --cov=gui \
 		--cov-report=term-missing --cov-fail-under=90
 
 run-api:
 	uv run uvicorn api.api:app --reload --port $(PORT)
+
+run-gui:
+	API_URL=http://localhost:$(PORT) uv run python gui/app.py
 
 docker-build:
 	docker build -t $(IMAGE) .
 
 docker-run:
 	docker run --rm -p $(PORT):8000 $(IMAGE)
+
+modal-serve:
+	uv run modal serve modal_app.py
+
+modal-deploy:
+	uv run modal deploy modal_app.py
 
 refactor: format lint
 
