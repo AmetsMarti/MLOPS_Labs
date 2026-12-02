@@ -23,7 +23,13 @@ uv run python -m cli.cli preprocessing resize <image_path> <width> <height>
 make run-api
 ```
 
-Serves on `http://localhost:8000` (`/`, `/docs`, `/health`).
+Serves on `http://localhost:8000`:
+
+- `GET /` home page
+- `GET /health` health check
+- `POST /predict` image file -> predicted class
+- `POST /resize` image file + `width`, `height` -> resized JPEG
+- `GET /docs` interactive documentation
 
 ## Checks
 

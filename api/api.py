@@ -4,17 +4,27 @@ REST API of the image classifier built with FastAPI.
 Endpoints:
     GET  /        home page with a link to the interactive documentation
     GET  /health  health check
+    POST /predict predict the class of an uploaded image
+    POST /resize  resize an uploaded image to width x height
 """
 
+from io import BytesIO
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
+from PIL import Image, UnidentifiedImageError
+
+from business.inference import make_prediction
+from business.preprocessing import resize_image
+
+MAX_DIMENSION = 4096
 
 app = FastAPI(
     title="API of the Image Classifier",
-    description="API to classify images using the business logic",
+    description="API to classify and preprocess images using the business logic",
     version="0.1.0",
 )
 
@@ -32,6 +42,43 @@ def home(request: Request):
 def health():
     """Health check: it answers while the API is running."""
     return {"status": "ok"}
+
+
+async def _load_image(file: UploadFile) -> Image.Image:
+    """Read an uploaded file and decode it as an RGB image."""
+    try:
+        with Image.open(BytesIO(await file.read())) as image:
+            return image.convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid image file") from exc
+
+
+@app.post("/predict")
+async def predict(file: Annotated[UploadFile, File()]):
+    """Predict the class of the uploaded image."""
+    image = await _load_image(file)
+    return {"prediction": make_prediction(image)}
+
+
+@app.post("/resize")
+async def resize(
+    file: Annotated[UploadFile, File()],
+    width: Annotated[int, Form()],
+    height: Annotated[int, Form()],
+):
+    """Resize the uploaded image to width x height and return it as JPEG."""
+    if not (1 <= width <= MAX_DIMENSION and 1 <= height <= MAX_DIMENSION):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Width and height must be between 1 and {MAX_DIMENSION}",
+        )
+
+    image = await _load_image(file)
+    resized = resize_image(image, width, height)
+
+    buffer = BytesIO()
+    resized.save(buffer, format="JPEG")
+    return Response(content=buffer.getvalue(), media_type="image/jpeg")
 
 
 if __name__ == "__main__":
