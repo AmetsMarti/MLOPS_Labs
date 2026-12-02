@@ -1,14 +1,27 @@
 """Integration testing of the API."""
 
+from io import BytesIO
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from api.api import app
+from business.inference import CLASSES
+
+IMAGE_PATH = Path(__file__).parent / "data" / "pillow-logo.webp"
+IMAGE_BYTES = IMAGE_PATH.read_bytes()
 
 
 @pytest.fixture
 def client():
     return TestClient(app)
+
+
+@pytest.fixture
+def image_files():
+    return {"file": ("image.webp", IMAGE_BYTES, "image/webp")}
 
 
 def test_home_endpoint(client):
@@ -21,3 +34,71 @@ def test_health_endpoint(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_predict_endpoint(client, image_files):
+    response = client.post("/predict", files=image_files)
+    assert response.status_code == 200
+    assert response.json()["prediction"] in CLASSES
+
+
+def test_predict_invalid_image(client):
+    files = {"file": ("image.jpg", b"not an image", "image/jpeg")}
+    response = client.post("/predict", files=files)
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Invalid image file"
+
+
+def test_predict_missing_file(client):
+    response = client.post("/predict")
+    assert response.status_code == 422
+
+
+def test_resize_endpoint(client, image_files):
+    response = client.post(
+        "/resize", files=image_files, data={"width": "100", "height": "50"}
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    with Image.open(BytesIO(response.content)) as image:
+        assert image.size == (100, 50)
+        assert image.mode == "RGB"
+
+
+def test_resize_invalid_dimensions(client, image_files):
+    response = client.post(
+        "/resize", files=image_files, data={"width": "0", "height": "50"}
+    )
+    assert response.status_code == 400
+
+
+def test_resize_invalid_image(client):
+    files = {"file": ("image.jpg", b"not an image", "image/jpeg")}
+    response = client.post(
+        "/resize", files=files, data={"width": "100", "height": "50"}
+    )
+    assert response.status_code == 400
+
+
+def test_resize_missing_parameters(client, image_files):
+    response = client.post("/resize", files=image_files, data={"width": "100"})
+    assert response.status_code == 422
+
+
+def test_resize_missing_file(client):
+    response = client.post("/resize", data={"width": "100", "height": "50"})
+    assert response.status_code == 422
+
+
+def test_resize_non_numeric_dimensions(client, image_files):
+    response = client.post(
+        "/resize", files=image_files, data={"width": "wide", "height": "50"}
+    )
+    assert response.status_code == 422
+
+
+def test_resize_dimensions_too_large(client, image_files):
+    response = client.post(
+        "/resize", files=image_files, data={"width": "5000", "height": "50"}
+    )
+    assert response.status_code == 400
