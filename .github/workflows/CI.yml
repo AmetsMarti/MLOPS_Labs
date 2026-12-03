@@ -145,6 +145,20 @@ jobs:
           enable-cache: true
           python-version: "3.13"
 
+      - name: Modal credentials check
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ]; then
+            echo "::error::MODAL_TOKEN_ID secret is missing or empty"
+            exit 1
+          fi
+          if [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::MODAL_TOKEN_SECRET secret is missing or empty"
+            exit 1
+          fi
+
       - name: Deploy modal_app.py
         env:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
@@ -165,6 +179,20 @@ jobs:
         with:
           enable-cache: true
           python-version: "3.13"
+
+      - name: Check Modal credentials
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ]; then
+            echo "::error::MODAL_TOKEN_ID secret is missing or empty"
+            exit 1
+          fi
+          if [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::MODAL_TOKEN_SECRET secret is missing or empty"
+            exit 1
+          fi
 
       - name: Deploy gui_app.py
         env:

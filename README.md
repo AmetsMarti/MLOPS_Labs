@@ -58,7 +58,7 @@ the GUI on Modal. To deploy manually:
 
 ```bash
 uv run modal token new
-make modal-deploy         # uses DOCKER_IMAGE (default docker.io/ametsmarti/mlops-labs-api:latest)
+make modal-deploy         # uses DOCKER_IMAGE (default docker.io/ametslortek/mlops-labs-api:latest)
 API_URL=<api-url> uv run modal deploy gui_app.py
 ```
 
