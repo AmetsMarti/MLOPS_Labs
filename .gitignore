@@ -224,3 +224,11 @@ __marimo__/
 .streamlit/secrets.toml
 pillow-logo.jpg
 resized.jpeg
+
+
+/data/
+/mlflow.db
+/mlruns/
+/mlartifacts/
+/plots/
+/results/
