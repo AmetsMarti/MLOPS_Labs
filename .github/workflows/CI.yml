@@ -9,6 +9,7 @@ on:
 
 env:
   IMAGE_NAME: mlops-labs-api
+  GUI_URL: https://ametsmarti--mlops-labs-gui-ui.modal.run
 
 jobs:
   format:
@@ -136,6 +137,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: docker
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment:
+      name: modal-backend
+      url: ${{ secrets.BACKEND_API_URL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -171,6 +175,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: deploy-backend
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment:
+      name: modal-gui
+      url: ${{ env.GUI_URL }}
     steps:
       - uses: actions/checkout@v4
 

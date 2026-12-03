@@ -2,8 +2,14 @@
 
 [![CI](https://github.com/AmetsMarti/MLOPS_Labs/actions/workflows/CI.yml/badge.svg)](https://github.com/AmetsMarti/MLOPS_Labs/actions/workflows/CI.yml)
 
-Image classifier project (Labs 1-2): business logic, CLI, FastAPI API, Gradio GUI,
+
+
+Image classifier project: business logic, CLI, FastAPI API, Gradio GUI,
 Docker image and Modal deployment. Python 3.13 and uv.
+
+GUI and backend are being served in modal, check out the application here:
+
+![https://ametsmarti--mlops-labs-gui-ui.us-east.modal.run](https://ametsmarti--mlops-labs-gui-ui.us-east.modal.run)
 
 ## Setup
 
