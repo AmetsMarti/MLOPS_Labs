@@ -133,10 +133,9 @@ def train(
         mlflow.pytorch.log_model(
             model.to("cpu"),
             name="model",
-            registered_model_name=MODEL_NAME + "_" + architecture,
+            registered_model_name=MODEL_NAME,
             serialization_format="pickle",
         )
-
     click.echo(f"best val_accuracy: {max(history['val_accuracy']):.4f}")
 
 
