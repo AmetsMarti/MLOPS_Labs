@@ -1,4 +1,5 @@
 import os
+from datetime import datetime
 from pathlib import Path
 
 import click
@@ -7,11 +8,14 @@ import torch
 
 from training.config import (
     DATA_DIR,
+    DATASET_NAME,
     DEFAULT_BATCH_SIZE,
     DEFAULT_NUM_WORKERS,
     DEFAULT_SEED,
     EXPERIMENT_NAME,
+    IMAGE_SIZE,
     MODEL_NAME,
+    VAL_FRACTION,
 )
 from training.data import build_dataloaders
 from training.engine import History, fit
@@ -22,14 +26,16 @@ from training.model import (
 )
 
 
-def show_epoch(epochs: int):
+def make_epoch_callback(epochs: int):
     def callback(epoch: int, history: History) -> None:
+        metrics = {name: values[-1] for name, values in history.items()}
+        mlflow.log_metrics(metrics, step=epoch)
         click.echo(
             f"epoch {epoch + 1}/{epochs} "
-            f"train_loss={history['train_loss'][-1]:.4f} "
-            f"train_acc={history['train_accuracy'][-1]:.4f} "
-            f"val_loss={history['val_loss'][-1]:.4f} "
-            f"val_acc={history['val_accuracy'][-1]:.4f}"
+            f"train_loss={metrics['train_loss']:.4f} "
+            f"train_acc={metrics['train_accuracy']:.4f} "
+            f"val_loss={metrics['val_loss']:.4f} "
+            f"val_acc={metrics['val_accuracy']:.4f}"
         )
 
     return callback
@@ -86,7 +92,32 @@ def train(
     click.echo(f"classes: {len(class_names)}")
     click.echo(f"trainable parameters: {count_trainable_parameters(model)}")
 
-    with mlflow.start_run():
+    run_name = (
+        f"{architecture}-bs{batch_size}-lr{learning_rate}-seed{seed}"
+        f"-{datetime.now():%Y%m%d-%H%M%S}"
+    )
+
+    click.echo(f"run name: {run_name}")
+
+    with mlflow.start_run(run_name=run_name):
+        mlflow.log_params(
+            {
+                "architecture": architecture,
+                "epochs": epochs,
+                "batch_size": batch_size,
+                "learning_rate": learning_rate,
+                "seed": seed,
+                "pretrained": pretrained,
+                "dataset": DATASET_NAME,
+                "image_size": IMAGE_SIZE,
+                "val_fraction": VAL_FRACTION,
+                "num_classes": len(class_names),
+                "trainable_parameters": count_trainable_parameters(model),
+                "optimizer": "adam",
+                "loss": "cross_entropy",
+                "device": str(device),
+            }
+        )
         mlflow.log_dict({"classes": class_names}, "class_labels.json")
 
         history = fit(
@@ -96,13 +127,13 @@ def train(
             epochs=epochs,
             learning_rate=learning_rate,
             device=device,
-            epoch_callback=show_epoch(epochs),
+            epoch_callback=make_epoch_callback(epochs),
         )
 
         mlflow.pytorch.log_model(
             model.to("cpu"),
             name="model",
-            registered_model_name=MODEL_NAME + "_"+architecture,
+            registered_model_name=MODEL_NAME + "_" + architecture,
             serialization_format="pickle",
         )
 
