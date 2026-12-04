@@ -23,21 +23,23 @@ class ImageNetNormalize(nn.Module):
 
 def create_model(architecture, num_classes, pretrained) -> nn.Module:
     backbone = timm.create_model(model_name = architecture, num_classes = num_classes, pretrained = True)
-    model = nn.Sequential(ImageNetNormalize(), backbone)
-    for param in model.parameters():
+
+    for param in backbone.parameters():
         param.requires_grad = False
 
 
     if architecture == "mobilenet_v2" or architecture == "efficientnet_b0":
-        for param in model.classifier[1].parameters():
-            param.requires_grad = False
+        for param in backbone.classifier[1].parameters():
+            param.requires_grad = True
 
     elif architecture == "mobilenet_v3_small":
-        for param in model.classifier[3].parameters():
-            param.requires_grad = False
-
+        for param in backbone.classifier[3].parameters():
+            param.requires_grad = True
 
     elif architecture == "resnet18":
-        for param in model.fc.parameters():
-            param.requires_grad = False
-            
+        for param in backbone.fc.parameters():
+            param.requires_grad = True
+
+    model = nn.Sequential(ImageNetNormalize(), backbone)
+
+    return model
