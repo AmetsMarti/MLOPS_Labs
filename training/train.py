@@ -4,7 +4,6 @@ from pathlib import Path
 
 import click
 import mlflow
-import torch
 
 from training.config import (
     DATA_DIR,
@@ -17,13 +16,9 @@ from training.config import (
     MODEL_NAME,
     VAL_FRACTION,
 )
-from training.data import build_dataloaders
-from training.engine import History, fit
-from training.model import (
-    SUPPORTED_ARCHITECTURES,
-    count_trainable_parameters,
-    create_model,
-)
+from training.engine import History
+from training.model import SUPPORTED_ARCHITECTURES, count_trainable_parameters
+from training.pipeline import TrainingConfig, train_model
 
 
 def make_epoch_callback(epochs: int):
@@ -48,7 +43,7 @@ def make_epoch_callback(epochs: int):
     default="mobilenet_v2",
     show_default=True,
 )
-@click.option("--epochs", type=int, default=3, show_default=True)
+@click.option("--epochs", type=click.IntRange(min=1), default=3, show_default=True)
 @click.option("--batch-size", type=int, default=DEFAULT_BATCH_SIZE, show_default=True)
 @click.option("--learning-rate", type=float, default=1e-3, show_default=True)
 @click.option("--seed", type=int, default=DEFAULT_SEED, show_default=True)
@@ -70,33 +65,27 @@ def train(
     data_dir: Path,
     pretrained: bool,
 ) -> None:
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-
     tracking_uri = os.environ.get("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(EXPERIMENT_NAME)
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    train_loader, val_loader, _, class_names = build_dataloaders(
-        data_dir=data_dir,
+    training_config = TrainingConfig(
+        architecture=architecture,
         batch_size=batch_size,
-        num_workers=num_workers,
+        learning_rate=learning_rate,
+        epochs=epochs,
         seed=seed,
+        num_workers=num_workers,
+        pretrained=pretrained,
+        data_dir=data_dir,
     )
-    model = create_model(architecture, len(class_names), pretrained).to(device)
-
-    click.echo(f"tracking uri: {tracking_uri}")
-    click.echo(f"device: {device}")
-    click.echo(f"classes: {len(class_names)}")
-    click.echo(f"trainable parameters: {count_trainable_parameters(model)}")
 
     run_name = (
         f"{architecture}-bs{batch_size}-lr{learning_rate}-seed{seed}"
         f"-{datetime.now():%Y%m%d-%H%M%S}"
     )
 
+    click.echo(f"tracking uri: {tracking_uri}")
     click.echo(f"run name: {run_name}")
 
     with mlflow.start_run(run_name=run_name):
@@ -111,32 +100,38 @@ def train(
                 "dataset": DATASET_NAME,
                 "image_size": IMAGE_SIZE,
                 "val_fraction": VAL_FRACTION,
-                "num_classes": len(class_names),
-                "trainable_parameters": count_trainable_parameters(model),
                 "optimizer": "adam",
                 "loss": "cross_entropy",
-                "device": str(device),
             }
         )
-        mlflow.log_dict({"classes": class_names}, "class_labels.json")
 
-        history = fit(
-            model,
-            train_loader,
-            val_loader,
-            epochs=epochs,
-            learning_rate=learning_rate,
-            device=device,
+        result = train_model(
+            training_config,
             epoch_callback=make_epoch_callback(epochs),
         )
 
+        mlflow.log_params(
+            {
+                "num_classes": len(result.class_names),
+                "trainable_parameters": count_trainable_parameters(result.model),
+                "device": str(result.device),
+            }
+        )
+        mlflow.log_dict({"classes": result.class_names}, "class_labels.json")
+
         mlflow.pytorch.log_model(
-            model.to("cpu"),
+            result.model.to("cpu"),
             name="model",
             registered_model_name=MODEL_NAME,
             serialization_format="pickle",
         )
-    click.echo(f"best val_accuracy: {max(history['val_accuracy']):.4f}")
+
+    click.echo(f"device: {result.device}")
+    click.echo(f"classes: {len(result.class_names)}")
+    click.echo(
+        f"trainable parameters: {count_trainable_parameters(result.model)}"
+    )
+    click.echo(f"best val_accuracy: {max(result.history['val_accuracy']):.4f}")
 
 
 if __name__ == "__main__":
