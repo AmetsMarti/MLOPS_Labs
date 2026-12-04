@@ -1,6 +1,8 @@
+import os
 from pathlib import Path
 
 import click
+import mlflow
 import torch
 
 from training.config import (
@@ -8,6 +10,8 @@ from training.config import (
     DEFAULT_BATCH_SIZE,
     DEFAULT_NUM_WORKERS,
     DEFAULT_SEED,
+    EXPERIMENT_NAME,
+    MODEL_NAME,
 )
 from training.data import build_dataloaders
 from training.engine import History, fit
@@ -50,7 +54,6 @@ def show_epoch(epochs: int):
     show_default=True,
 )
 @click.option("--pretrained/--no-pretrained", default=True, show_default=True)
-
 def train(
     architecture: str,
     epochs: int,
@@ -65,6 +68,10 @@ def train(
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
+    tracking_uri = os.environ.get("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
+    mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_experiment(EXPERIMENT_NAME)
+
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     train_loader, val_loader, _, class_names = build_dataloaders(
         data_dir=data_dir,
@@ -74,19 +81,30 @@ def train(
     )
     model = create_model(architecture, len(class_names), pretrained).to(device)
 
+    click.echo(f"tracking uri: {tracking_uri}")
     click.echo(f"device: {device}")
     click.echo(f"classes: {len(class_names)}")
     click.echo(f"trainable parameters: {count_trainable_parameters(model)}")
 
-    history = fit(
-        model,
-        train_loader,
-        val_loader,
-        epochs=epochs,
-        learning_rate=learning_rate,
-        device=device,
-        epoch_callback=show_epoch(epochs),
-    )
+    with mlflow.start_run():
+        mlflow.log_dict({"classes": class_names}, "class_labels.json")
+
+        history = fit(
+            model,
+            train_loader,
+            val_loader,
+            epochs=epochs,
+            learning_rate=learning_rate,
+            device=device,
+            epoch_callback=show_epoch(epochs),
+        )
+
+        mlflow.pytorch.log_model(
+            model.to("cpu"),
+            name="model",
+            registered_model_name=MODEL_NAME,
+            serialization_format="pickle",
+        )
 
     click.echo(f"best val_accuracy: {max(history['val_accuracy']):.4f}")
 
