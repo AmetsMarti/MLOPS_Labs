@@ -102,7 +102,7 @@ def train(
         mlflow.pytorch.log_model(
             model.to("cpu"),
             name="model",
-            registered_model_name=MODEL_NAME,
+            registered_model_name=MODEL_NAME + "_"+architecture,
             serialization_format="pickle",
         )
 
