@@ -17,13 +17,15 @@ FROM python:3.13-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PORT=8000
+    PORT=8000 \
+    MODEL_DIR=/app/model
 
 WORKDIR /app
 
 COPY --from=builder /install /usr/local
 COPY api ./api
 COPY business ./business
+COPY model ./model
 COPY templates ./templates
 
 EXPOSE 8000
