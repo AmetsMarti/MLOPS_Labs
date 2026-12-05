@@ -3,9 +3,9 @@ PATH := $(HOME)/.local/bin:$(PATH)
 PORT ?= 8000
 IMAGE ?= mlops-labs-api
 
-SRC := business api cli gui modal_app.py gui_app.py
+SRC := business api cli gui modal_app.py gui_app.py mlflow_server.py
 
-.PHONY: install format format-check lint typecheck test run-api run-gui docker-build docker-run modal-serve modal-deploy refactor all
+.PHONY: install format format-check lint typecheck test run-api run-gui docker-build docker-run modal-serve modal-deploy mlflow-deploy refactor all
 
 
 install:
@@ -49,6 +49,9 @@ modal-serve:
 
 modal-deploy:
 	uv run modal deploy modal_app.py
+
+mlflow-deploy:
+	uv run modal deploy mlflow_server.py
 
 refactor: format lint
 

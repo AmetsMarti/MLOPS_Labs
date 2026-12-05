@@ -21,9 +21,17 @@ gui/
 gui_app.py
 cli/
 modal_app.py
+mlflow_server.py
 LICENSE
 Makefile
 README.md
 RULES.md
 pillow-logo.jpg
 resized.jpeg
+training/
+data/
+mlruns/
+mlflow.db
+mlartifacts/
+plots/
+results/

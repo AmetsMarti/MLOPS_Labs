@@ -8,24 +8,35 @@ Endpoints:
     POST /resize  resize an uploaded image to width x height
 """
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 from PIL import Image, UnidentifiedImageError
 
-from business.inference import make_prediction
+from business.inference import PetClassifier, load_classifier
 from business.preprocessing import resize_image
 
 MAX_DIMENSION = 4096
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    app.state.classifier = load_classifier()
+    yield
+
 
 app = FastAPI(
     title="API of the Image Classifier",
     description="API to classify and preprocess images using the business logic",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
@@ -54,10 +65,12 @@ async def _load_image(file: UploadFile) -> Image.Image:
 
 
 @app.post("/predict")
-async def predict(file: Annotated[UploadFile, File()]):
+async def predict(request: Request, file: Annotated[UploadFile, File()]):
     """Predict the class of the uploaded image."""
     image = await _load_image(file)
-    return {"prediction": make_prediction(image)}
+    classifier: PetClassifier = request.app.state.classifier
+    prediction = await run_in_threadpool(classifier.predict, image)
+    return {"prediction": prediction}
 
 
 @app.post("/resize")
