@@ -128,9 +128,7 @@ def train(
 
     click.echo(f"device: {result.device}")
     click.echo(f"classes: {len(result.class_names)}")
-    click.echo(
-        f"trainable parameters: {count_trainable_parameters(result.model)}"
-    )
+    click.echo(f"trainable parameters: {count_trainable_parameters(result.model)}")
     click.echo(f"best val_accuracy: {max(result.history['val_accuracy']):.4f}")
 
 
