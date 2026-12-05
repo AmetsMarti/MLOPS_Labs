@@ -8,15 +8,21 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from api.api import app
-from business.inference import CLASSES
 
 IMAGE_PATH = Path(__file__).parent / "data" / "pillow-logo.webp"
 IMAGE_BYTES = IMAGE_PATH.read_bytes()
 
 
+class FakeClassifier:
+    def predict(self, image):
+        return "dog"
+
+
 @pytest.fixture
-def client():
-    return TestClient(app)
+def client(monkeypatch):
+    monkeypatch.setattr("api.api.load_classifier", lambda: FakeClassifier())
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 @pytest.fixture
@@ -39,7 +45,7 @@ def test_health_endpoint(client):
 def test_predict_endpoint(client, image_files):
     response = client.post("/predict", files=image_files)
     assert response.status_code == 200
-    assert response.json()["prediction"] in CLASSES
+    assert response.json()["prediction"] == "dog"
 
 
 def test_predict_invalid_image(client):

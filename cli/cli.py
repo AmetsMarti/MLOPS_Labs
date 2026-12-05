@@ -1,7 +1,7 @@
 import click
 from PIL import Image
 
-from business.inference import make_prediction
+from business.inference import load_classifier
 from business.preprocessing import resize_image
 
 
@@ -40,8 +40,9 @@ def resize_cli(image_path, width, height):
 def make_prediction_cli(image_path):
     "Predict the class of the given image"
     try:
-        image = Image.open(image_path)
-        click.echo(make_prediction(image))
+        with Image.open(image_path) as image:
+            classifier = load_classifier()
+            click.echo(classifier.predict(image))
     except (OSError, ValueError) as e:
         click.echo("Error when making prediction " + str(e))
 
