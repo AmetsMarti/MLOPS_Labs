@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 from PIL import Image, UnidentifiedImageError
 
-from business.inference import PetClassifier, load_classifier
+from business.inference import Classifier, ModelNotTrainedError, load_classifier
 from business.preprocessing import resize_image
 
 MAX_DIMENSION = 4096
@@ -68,8 +68,11 @@ async def _load_image(file: UploadFile) -> Image.Image:
 async def predict(request: Request, file: Annotated[UploadFile, File()]):
     """Predict the class of the uploaded image."""
     image = await _load_image(file)
-    classifier: PetClassifier = request.app.state.classifier
-    prediction = await run_in_threadpool(classifier.predict, image)
+    classifier: Classifier = request.app.state.classifier
+    try:
+        prediction = await run_in_threadpool(classifier.predict, image)
+    except ModelNotTrainedError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"prediction": prediction}
 
 

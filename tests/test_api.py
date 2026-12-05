@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from api.api import app
+from business.inference import ModelNotTrainedError
 
 IMAGE_PATH = Path(__file__).parent / "data" / "pillow-logo.webp"
 IMAGE_BYTES = IMAGE_PATH.read_bytes()
@@ -18,9 +19,21 @@ class FakeClassifier:
         return "dog"
 
 
+class UnavailableClassifier:
+    def predict(self, image):
+        raise ModelNotTrainedError("No trained model available")
+
+
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr("api.api.load_classifier", lambda: FakeClassifier())
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def client_without_model(monkeypatch):
+    monkeypatch.setattr("api.api.load_classifier", lambda: UnavailableClassifier())
     with TestClient(app) as test_client:
         yield test_client
 
@@ -46,6 +59,18 @@ def test_predict_endpoint(client, image_files):
     response = client.post("/predict", files=image_files)
     assert response.status_code == 200
     assert response.json()["prediction"] == "dog"
+
+
+def test_health_endpoint_without_model(client_without_model):
+    response = client_without_model.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_predict_without_trained_model(client_without_model, image_files):
+    response = client_without_model.post("/predict", files=image_files)
+    assert response.status_code == 503
+    assert response.json()["detail"] == "No trained model available"
 
 
 def test_predict_invalid_image(client):
