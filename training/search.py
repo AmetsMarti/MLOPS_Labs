@@ -4,6 +4,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
+import click
 import mlflow
 import optuna
 
@@ -187,3 +188,51 @@ def run_study(config: StudyConfig) -> optuna.Study:
         train_best(study, config)
 
     return study
+
+
+@click.command()
+@click.option("--n-trials", type=click.IntRange(min=1), default=10, show_default=True)
+@click.option("--epochs", type=click.IntRange(min=1), default=3, show_default=True)
+@click.option(
+    "--final-epochs", type=click.IntRange(min=1), default=10, show_default=True
+)
+@click.option("--seed", type=int, default=DEFAULT_SEED, show_default=True)
+@click.option("--num-workers", type=int, default=DEFAULT_NUM_WORKERS, show_default=True)
+@click.option(
+    "--data-dir",
+    type=click.Path(path_type=Path),
+    default=DATA_DIR,
+    show_default=True,
+)
+@click.option("--pretrained/--no-pretrained", default=True, show_default=True)
+@click.option("--study-name", default=STUDY_NAME, show_default=True)
+def main(
+    n_trials: int,
+    epochs: int,
+    final_epochs: int,
+    seed: int,
+    num_workers: int,
+    data_dir: Path,
+    pretrained: bool,
+    study_name: str,
+) -> None:
+    if final_epochs < epochs:
+        raise click.UsageError("--final-epochs must be >= --epochs")
+
+    config = StudyConfig(
+        data_dir=data_dir,
+        n_trials=n_trials,
+        epochs=epochs,
+        final_epochs=final_epochs,
+        seed=seed,
+        num_workers=num_workers,
+        pretrained=pretrained,
+        study_name=study_name,
+    )
+    study = run_study(config)
+    click.echo(f"best params: {study.best_params}")
+    click.echo(f"best val_accuracy: {study.best_value:.4f}")
+
+
+if __name__ == "__main__":
+    main()
