@@ -1,4 +1,7 @@
+import os
 from dataclasses import dataclass
+from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import mlflow
@@ -9,9 +12,11 @@ from training.config import (
     DATASET_NAME,
     DEFAULT_NUM_WORKERS,
     DEFAULT_SEED,
+    EXPERIMENT_NAME,
+    MODEL_NAME,
 )
 from training.engine import History
-from training.model import SUPPORTED_ARCHITECTURES
+from training.model import SUPPORTED_ARCHITECTURES, count_trainable_parameters
 from training.pipeline import TrainingConfig, train_model
 
 BATCH_SIZES = (16, 32, 64, 128)
@@ -94,3 +99,91 @@ def objective(trial: optuna.Trial, config: StudyConfig) -> float:
         mlflow.end_run()
 
     return result.history["val_accuracy"][-1]
+
+
+def train_best(study: optuna.Study, config: StudyConfig) -> None:
+    params = study.best_params
+    training_config = make_training_config(params, config, config.final_epochs)
+
+    with mlflow.start_run(nested=True, run_name="best-retrain"):
+        mlflow.log_params(
+            {
+                **params,
+                "epochs": config.final_epochs,
+                "seed": config.seed,
+                "pretrained": config.pretrained,
+                "dataset": DATASET_NAME,
+            }
+        )
+
+        result = train_model(training_config, epoch_callback=log_epoch)
+
+        mlflow.log_params(
+            {
+                "num_classes": len(result.class_names),
+                "trainable_parameters": count_trainable_parameters(result.model),
+                "device": str(result.device),
+            }
+        )
+        mlflow.log_dict({"classes": result.class_names}, "class_labels.json")
+        mlflow.pytorch.log_model(
+            result.model.to("cpu"),
+            name="model",
+            registered_model_name=MODEL_NAME,
+            serialization_format="pickle",
+        )
+
+
+def run_study(config: StudyConfig) -> optuna.Study:
+    tracking_uri = os.environ.get("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
+    mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_experiment(EXPERIMENT_NAME)
+
+    sampler = optuna.samplers.TPESampler(seed=config.seed)
+    pruner = optuna.pruners.MedianPruner(n_startup_trials=2, n_warmup_steps=1)
+    study = optuna.create_study(
+        study_name=config.study_name,
+        direction="maximize",
+        sampler=sampler,
+        pruner=pruner,
+    )
+
+    run_name = f"{config.study_name}-{datetime.now():%Y%m%d-%H%M%S}"
+    with mlflow.start_run(run_name=run_name):
+        mlflow.log_params(
+            {
+                "n_trials": config.n_trials,
+                "epochs": config.epochs,
+                "final_epochs": config.final_epochs,
+                "seed": config.seed,
+                "num_workers": config.num_workers,
+                "pretrained": config.pretrained,
+                "dataset": DATASET_NAME,
+                "sampler": "TPESampler",
+                "pruner": "MedianPruner",
+            }
+        )
+        mlflow.log_dict(
+            {
+                "architecture": list(SUPPORTED_ARCHITECTURES),
+                "batch_size": list(BATCH_SIZES),
+                "learning_rate": {
+                    "low": LEARNING_RATE_LOW,
+                    "high": LEARNING_RATE_HIGH,
+                    "log": True,
+                },
+            },
+            "search_space.json",
+        )
+
+        study.optimize(partial(objective, config=config), n_trials=config.n_trials)
+
+        mlflow.log_params(
+            {f"best_{key}": value for key, value in study.best_params.items()}
+        )
+        mlflow.log_metric("best_val_accuracy", study.best_value)
+        mlflow.log_text(study.trials_dataframe().to_csv(index=False), "trials.csv")
+
+        train_best(study, config)
+
+    return study
