@@ -44,8 +44,10 @@ version.
 
 ### Inference
 
-The API loads `model/model.onnx` once at startup and uses ONNX Runtime. The Docker
-image copies `model/` and does not install torch or MLflow.
+The API loads `model/model.onnx` once at startup when the artifact is available.
+Without a trained model, the service still starts and `/predict` returns `503`
+until the training and selection steps are run. The Docker image copies `model/`
+and does not install torch or MLflow.
 
 ## CLI
 
@@ -87,7 +89,8 @@ make docker-run          # http://localhost:8000
 make docker-run PORT=8001
 ```
 
-Run the training and selection steps first so `model/model.onnx` exists.
+The image can be built and deployed without a trained model. Run the training
+and selection steps when you want `/predict` to return real predictions.
 
 ## Deployment (Modal)
 

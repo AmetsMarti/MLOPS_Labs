@@ -9,8 +9,13 @@ image = modal.Image.debian_slim(python_version="3.13").pip_install(
 )
 
 
-@app.function(image=image, volumes={"/data": volume}, timeout=86400)
-@modal.web_server(port=5000)
+@app.function(
+    image=image,
+    volumes={"/data": volume},
+    timeout=86400,
+    max_containers=1,
+)
+@modal.web_server(port=5000, startup_timeout=120)
 def serve() -> None:
     subprocess.Popen(
         [
@@ -24,10 +29,12 @@ def serve() -> None:
             "1",
             "--backend-store-uri",
             "sqlite:////data/mlflow.db",
-            "--default-artifact-root",
-            "/data/mlruns",
             "--serve-artifacts",
             "--artifacts-destination",
             "/data/mlruns",
+            "--allowed-hosts",
+            "*",
+            "--cors-allowed-origins",
+            "*",
         ]
     )

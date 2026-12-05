@@ -1,7 +1,7 @@
 import click
 from PIL import Image
 
-from business.inference import load_classifier
+from business.inference import ModelNotTrainedError, load_classifier
 from business.preprocessing import resize_image
 
 
@@ -43,7 +43,7 @@ def make_prediction_cli(image_path):
         with Image.open(image_path) as image:
             classifier = load_classifier()
             click.echo(classifier.predict(image))
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, ModelNotTrainedError) as e:
         click.echo("Error when making prediction " + str(e))
 
 
