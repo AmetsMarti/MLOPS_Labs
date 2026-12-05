@@ -17,6 +17,36 @@ GUI and backend are being served in modal, check out the application here:
 make install
 ```
 
+## Lab 3: Oxford-IIIT Pet classifier
+
+The classifier uses a torchvision transfer-learning model, MLflow tracking and
+registry, Optuna hyperparameter search and ONNX inference.
+
+### MLflow server on Modal
+
+```bash
+make mlflow-deploy
+```
+
+Set `MLFLOW_TRACKING_URI` in `.env` to the URL printed by Modal.
+
+### Training and model selection
+
+```bash
+uv run --env-file .env --group train python -m training.train --epochs 3
+uv run --env-file .env --group train python -m training.search --n-trials 10 --epochs 3 --final-epochs 10
+uv run --env-file .env --group train python -m training.select
+```
+
+`training.select` writes `model/model.onnx`, `model/class_labels.json` and
+`model/metadata.json`, and sets the `champion` alias on the best registered
+version.
+
+### Inference
+
+The API loads `model/model.onnx` once at startup and uses ONNX Runtime. The Docker
+image copies `model/` and does not install torch or MLflow.
+
 ## CLI
 
 ```bash
@@ -56,6 +86,8 @@ make docker-build
 make docker-run          # http://localhost:8000
 make docker-run PORT=8001
 ```
+
+Run the training and selection steps first so `model/model.onnx` exists.
 
 ## Deployment (Modal)
 
