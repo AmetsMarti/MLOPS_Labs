@@ -5,7 +5,12 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from business.inference import PetClassifier, load_classifier
+from business.inference import (
+    ModelNotTrainedError,
+    PetClassifier,
+    UnavailableClassifier,
+    load_classifier,
+)
 from business.preprocessing import IMAGE_SIZE, preprocess_image, resize_image
 
 IMAGE_PATH = Path(__file__).parent / "data" / "pillow-logo.webp"
@@ -40,14 +45,18 @@ def test_pet_classifier_returns_class():
 
 
 def test_load_classifier_missing_model(tmp_path):
-    with pytest.raises(FileNotFoundError):
-        load_classifier(tmp_path)
+    classifier = load_classifier(tmp_path)
+    assert isinstance(classifier, UnavailableClassifier)
+    with pytest.raises(ModelNotTrainedError):
+        classifier.predict(Image.new("RGB", (10, 10)))
 
 
 def test_load_classifier_missing_labels(tmp_path):
     (tmp_path / "model.onnx").write_bytes(b"fake")
-    with pytest.raises(FileNotFoundError):
-        load_classifier(tmp_path)
+    classifier = load_classifier(tmp_path)
+    assert isinstance(classifier, UnavailableClassifier)
+    with pytest.raises(ModelNotTrainedError):
+        classifier.predict(Image.new("RGB", (10, 10)))
 
 
 def test_preprocess_image():
