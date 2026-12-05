@@ -75,6 +75,19 @@ def build_dataloaders(
     return train_loader, val_loader, test_loader, class_names
 
 
+def build_test_loader(
+    data_dir: Path = DATA_DIR,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+    num_workers: int = DEFAULT_NUM_WORKERS,
+    seed: int = DEFAULT_SEED,
+) -> tuple[DataLoader, list[str]]:
+    _, _, test_set, class_names = load_datasets(data_dir=data_dir, seed=seed)
+    test_loader = DataLoader(
+        test_set, batch_size=batch_size, shuffle=False, num_workers=num_workers
+    )
+    return test_loader, class_names
+
+
 def main() -> None:
     train_loader, val_loader, test_loader, class_names = build_dataloaders()
     images, labels = next(iter(train_loader))
