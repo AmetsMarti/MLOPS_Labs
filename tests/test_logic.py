@@ -59,6 +59,52 @@ def test_load_classifier_missing_labels(tmp_path):
         classifier.predict(Image.new("RGB", (10, 10)))
 
 
+@pytest.mark.parametrize(("env_value", "expected"), [(None, 2), ("3", 3)])
+def test_load_classifier_sets_intra_op_num_threads(
+    tmp_path, monkeypatch, env_value, expected
+):
+    (tmp_path / "model.onnx").write_bytes(b"fake")
+    (tmp_path / "class_labels.json").write_text('{"classes": ["cat"]}')
+    if env_value is None:
+        monkeypatch.delenv("ORT_INTRA_OP_THREADS", raising=False)
+    else:
+        monkeypatch.setenv("ORT_INTRA_OP_THREADS", env_value)
+
+    captured = {}
+
+    def fake_session(path, sess_options=None, providers=None):
+        captured["sess_options"] = sess_options
+        captured["providers"] = providers
+        return FakeSession()
+
+    monkeypatch.setattr("business.inference.ort.InferenceSession", fake_session)
+
+    classifier = load_classifier(tmp_path)
+    assert isinstance(classifier, PetClassifier)
+    assert captured["sess_options"].intra_op_num_threads == expected
+    assert captured["providers"] == ["CPUExecutionProvider"]
+
+
+def test_load_classifier_reads_metadata(tmp_path, monkeypatch):
+    (tmp_path / "model.onnx").write_bytes(b"fake")
+    (tmp_path / "class_labels.json").write_text('{"classes": ["cat"]}')
+    (tmp_path / "metadata.json").write_text(
+        '{"model_name": "pet-classifier", "version": "2", "test_accuracy": 0.83}'
+    )
+    monkeypatch.setattr(
+        "business.inference.ort.InferenceSession",
+        lambda *args, **kwargs: FakeSession(),
+    )
+
+    classifier = load_classifier(tmp_path)
+    assert isinstance(classifier, PetClassifier)
+    assert classifier.metadata == {
+        "model_name": "pet-classifier",
+        "version": "2",
+        "test_accuracy": 0.83,
+    }
+
+
 def test_preprocess_image():
     image = Image.new("RGB", (10, 10), color=(255, 0, 0))
     tensor = preprocess_image(image)
