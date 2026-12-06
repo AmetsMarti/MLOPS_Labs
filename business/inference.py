@@ -11,6 +11,7 @@ from business.preprocessing import preprocess_image
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "model"))
 MODEL_FILENAME = "model.onnx"
 LABELS_FILENAME = "class_labels.json"
+DEFAULT_INTRA_OP_NUM_THREADS = 2
 
 
 class ModelNotTrainedError(RuntimeError):
@@ -43,6 +44,25 @@ class UnavailableClassifier:
 Classifier = PetClassifier | UnavailableClassifier
 
 
+def _intra_op_num_threads() -> int:
+    raw_value = os.environ.get(
+        "ORT_INTRA_OP_THREADS", str(DEFAULT_INTRA_OP_NUM_THREADS)
+    )
+    try:
+        value = int(raw_value)
+    except ValueError as exc:
+        raise ValueError("ORT_INTRA_OP_THREADS must be an integer") from exc
+    if value < 1:
+        raise ValueError("ORT_INTRA_OP_THREADS must be at least 1")
+    return value
+
+
+def _session_options() -> ort.SessionOptions:
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = _intra_op_num_threads()
+    return options
+
+
 def load_classifier(model_dir: Path = MODEL_DIR) -> Classifier:
     model_path = model_dir / MODEL_FILENAME
     labels_path = model_dir / LABELS_FILENAME
@@ -51,5 +71,9 @@ def load_classifier(model_dir: Path = MODEL_DIR) -> Classifier:
 
     payload = json.loads(labels_path.read_text())
     class_names = [str(name) for name in payload["classes"]]
-    session = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+    session = ort.InferenceSession(
+        str(model_path),
+        sess_options=_session_options(),
+        providers=["CPUExecutionProvider"],
+    )
     return PetClassifier(session, class_names)
