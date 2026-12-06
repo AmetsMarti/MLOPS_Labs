@@ -61,5 +61,13 @@ def create_model(
     return nn.Sequential(ImageNetNormalize(), backbone)
 
 
+def freeze_batch_norm(model: nn.Module) -> None:
+    for module in model.modules():
+        if isinstance(module, nn.BatchNorm2d) and not any(
+            param.requires_grad for param in module.parameters()
+        ):
+            module.eval()
+
+
 def count_trainable_parameters(model: nn.Module) -> int:
     return sum(param.numel() for param in model.parameters() if param.requires_grad)
