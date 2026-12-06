@@ -102,16 +102,27 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Smoke test (the container starts and answers /health)
+      - name: Smoke test (the container starts, loads the model and predicts)
         run: |
           docker run -d --name api -p 8000:8000 ${{ env.IMAGE_NAME }}:test
+          ready=0
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8000/health; then
-              echo; echo "API is up"; exit 0
+            if curl -fsS http://localhost:8000/health > /tmp/health.json; then
+              ready=1
+              break
             fi
             sleep 1
           done
-          echo "The API did not start"; docker logs api; exit 1
+          if [ "$ready" -ne 1 ]; then
+            echo "The API did not start"
+            docker logs api
+            exit 1
+          fi
+          cat /tmp/health.json
+          grep -q '"model"' /tmp/health.json
+          curl -fsS -F file=@tests/data/pillow-logo.webp \
+            http://localhost:8000/predict | tee /tmp/predict.json
+          grep -q '"prediction"' /tmp/predict.json
 
       - name: Login to Docker Hub
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
