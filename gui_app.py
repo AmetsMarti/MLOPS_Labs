@@ -2,6 +2,7 @@
 
 import os
 import sys
+from pathlib import Path
 
 import modal
 
@@ -12,6 +13,7 @@ image = (
 )
 
 app = modal.App("mlops-labs-gui")
+cache = modal.Volume.from_name("mlops-labs-gui-cache", create_if_missing=True)
 
 API_URL = os.environ.get("API_URL", "")
 if not API_URL:
@@ -20,11 +22,22 @@ if not API_URL:
 backend = modal.Secret.from_dict({"API_URL": API_URL})
 
 
-@app.function(image=image, secrets=[backend], max_containers=1, scaledown_window=120)
+@app.function(
+    image=image,
+    secrets=[backend],
+    volumes={"/tmp/gradio": cache},
+    max_containers=1,
+    scaledown_window=60 * 60,
+)
 @modal.concurrent(max_inputs=100)
 @modal.asgi_app()
 def ui():
     """Mount the Gradio app on a FastAPI app and return it to Modal."""
+    cache_dir = Path("/tmp/gradio")
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("GRADIO_TEMP_DIR", str(cache_dir))
+    os.environ.setdefault("TMPDIR", str(cache_dir))
+
     sys.path.insert(0, "/root")
     import gradio as gr
     from fastapi import FastAPI
