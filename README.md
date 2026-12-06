@@ -42,6 +42,10 @@ uv run --env-file .env --group train python -m training.select
 `model/metadata.json`, and sets the `champion` alias on the best registered
 version.
 
+In the MLflow UI, enable **Show nested runs** to see each Optuna trial under the
+study run. The parent run stores `search_space.json` and `trials.csv`; each child
+run stores its per-epoch metrics and `class_labels.json`.
+
 ### Inference
 
 The API loads `model/model.onnx` once at startup when the artifact is available.
