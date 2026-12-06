@@ -1,0 +1,29 @@
+{
+  "model_name": "pet-classifier",
+  "version": "2",
+  "run_id": "662473a904d44536a3152bc4d8f63e39",
+  "architecture": "efficientnet_b0",
+  "val_accuracy": 0.8410326086956522,
+  "test_loss": 0.5761869651651018,
+  "test_accuracy": 0.8299264104660671,
+  "num_classes": 37,
+  "image_size": 224,
+  "input_name": "input",
+  "output_name": "logits",
+  "opset": 18,
+  "normalization": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "inside_onnx": true
+  },
+  "tracking_uri": "https://ametsmarti--mlops-labs-mlflow-serve.us-east.modal.run",
+  "exported_at": "2026-12-06T11:08:16.390001+00:00"
+}

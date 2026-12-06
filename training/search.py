@@ -14,7 +14,9 @@ from training.config import (
     DEFAULT_NUM_WORKERS,
     DEFAULT_SEED,
     EXPERIMENT_NAME,
+    IMAGE_SIZE,
     MODEL_NAME,
+    VAL_FRACTION,
 )
 from training.engine import History
 from training.model import SUPPORTED_ARCHITECTURES, count_trainable_parameters
@@ -58,6 +60,12 @@ def log_epoch(epoch: int, history: History) -> None:
     mlflow.log_metrics(metrics, step=epoch)
 
 
+def nested_run_name(prefix: str) -> str:
+    parent = mlflow.active_run()
+    suffix = parent.info.run_id[:8] if parent is not None else "run"
+    return f"{prefix}-{suffix}"
+
+
 def objective(trial: optuna.Trial, config: StudyConfig) -> float:
     params = {
         "architecture": trial.suggest_categorical(
@@ -70,7 +78,10 @@ def objective(trial: optuna.Trial, config: StudyConfig) -> float:
     }
     training_config = make_training_config(params, config, config.epochs)
 
-    mlflow.start_run(nested=True, run_name=f"trial-{trial.number}")
+    mlflow.start_run(
+        nested=True,
+        run_name=nested_run_name(f"trial-{trial.number}"),
+    )
     try:
         mlflow.log_params(
             {
@@ -79,6 +90,10 @@ def objective(trial: optuna.Trial, config: StudyConfig) -> float:
                 "seed": config.seed,
                 "pretrained": config.pretrained,
                 "dataset": DATASET_NAME,
+                "image_size": IMAGE_SIZE,
+                "val_fraction": VAL_FRACTION,
+                "optimizer": "adam",
+                "loss": "cross_entropy",
             }
         )
 
@@ -89,6 +104,14 @@ def objective(trial: optuna.Trial, config: StudyConfig) -> float:
                 raise optuna.TrialPruned()
 
         result = train_model(training_config, epoch_callback=epoch_callback)
+        mlflow.log_params(
+            {
+                "num_classes": len(result.class_names),
+                "trainable_parameters": count_trainable_parameters(result.model),
+                "device": str(result.device),
+            }
+        )
+        mlflow.log_dict({"classes": result.class_names}, "class_labels.json")
     except optuna.TrialPruned:
         mlflow.set_tag("pruned", True)
         mlflow.end_run(status="KILLED")
@@ -106,7 +129,10 @@ def train_best(study: optuna.Study, config: StudyConfig) -> None:
     params = study.best_params
     training_config = make_training_config(params, config, config.final_epochs)
 
-    with mlflow.start_run(nested=True, run_name="best-retrain"):
+    with mlflow.start_run(
+        nested=True,
+        run_name=nested_run_name("best-retrain"),
+    ):
         mlflow.log_params(
             {
                 **params,
@@ -114,6 +140,10 @@ def train_best(study: optuna.Study, config: StudyConfig) -> None:
                 "seed": config.seed,
                 "pretrained": config.pretrained,
                 "dataset": DATASET_NAME,
+                "image_size": IMAGE_SIZE,
+                "val_fraction": VAL_FRACTION,
+                "optimizer": "adam",
+                "loss": "cross_entropy",
             }
         )
 
@@ -160,6 +190,10 @@ def run_study(config: StudyConfig) -> optuna.Study:
                 "num_workers": config.num_workers,
                 "pretrained": config.pretrained,
                 "dataset": DATASET_NAME,
+                "image_size": IMAGE_SIZE,
+                "val_fraction": VAL_FRACTION,
+                "optimizer": "adam",
+                "loss": "cross_entropy",
                 "sampler": "TPESampler",
                 "pruner": "MedianPruner",
             }
