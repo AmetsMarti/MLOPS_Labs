@@ -85,6 +85,26 @@ def test_load_classifier_sets_intra_op_num_threads(
     assert captured["providers"] == ["CPUExecutionProvider"]
 
 
+def test_load_classifier_reads_metadata(tmp_path, monkeypatch):
+    (tmp_path / "model.onnx").write_bytes(b"fake")
+    (tmp_path / "class_labels.json").write_text('{"classes": ["cat"]}')
+    (tmp_path / "metadata.json").write_text(
+        '{"model_name": "pet-classifier", "version": "2", "test_accuracy": 0.83}'
+    )
+    monkeypatch.setattr(
+        "business.inference.ort.InferenceSession",
+        lambda *args, **kwargs: FakeSession(),
+    )
+
+    classifier = load_classifier(tmp_path)
+    assert isinstance(classifier, PetClassifier)
+    assert classifier.metadata == {
+        "model_name": "pet-classifier",
+        "version": "2",
+        "test_accuracy": 0.83,
+    }
+
+
 def test_preprocess_image():
     image = Image.new("RGB", (10, 10), color=(255, 0, 0))
     tensor = preprocess_image(image)

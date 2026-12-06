@@ -51,7 +51,10 @@ run stores its per-epoch metrics and `class_labels.json`.
 The API loads `model/model.onnx` once at startup when the artifact is available.
 Without a trained model, the service still starts and `/predict` returns `503`
 until the training and selection steps are run. The Docker image copies `model/`
-and does not install torch or MLflow.
+and does not install torch or MLflow. When `model/metadata.json` exists,
+`/health` also returns the selected model metadata (version, run ID and metrics).
+ONNX Runtime intra-op threads default to 2 and can be changed with
+`ORT_INTRA_OP_THREADS`.
 
 ## CLI
 

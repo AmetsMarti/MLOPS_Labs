@@ -50,8 +50,11 @@ def home(request: Request):
 
 
 @app.get("/health")
-def health():
-    """Health check: it answers while the API is running."""
+def health(request: Request):
+    """Health check with the metadata of the model loaded in production."""
+    classifier: Classifier = request.app.state.classifier
+    if classifier.metadata:
+        return {"status": "ok", "model": classifier.metadata}
     return {"status": "ok"}
 
 

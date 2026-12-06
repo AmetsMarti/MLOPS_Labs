@@ -15,11 +15,16 @@ IMAGE_BYTES = IMAGE_PATH.read_bytes()
 
 
 class FakeClassifier:
+    def __init__(self):
+        self.metadata = {"model_name": "pet-classifier", "version": "2"}
+
     def predict(self, image):
         return "dog"
 
 
 class UnavailableClassifier:
+    metadata = None
+
     def predict(self, image):
         raise ModelNotTrainedError("No trained model available")
 
@@ -52,7 +57,10 @@ def test_home_endpoint(client):
 def test_health_endpoint(client):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {
+        "status": "ok",
+        "model": {"model_name": "pet-classifier", "version": "2"},
+    }
 
 
 def test_predict_endpoint(client, image_files):
