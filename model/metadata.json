@@ -1,11 +1,18 @@
 {
   "model_name": "pet-classifier",
-  "version": "2",
-  "run_id": "662473a904d44536a3152bc4d8f63e39",
+  "version": "12",
+  "run_id": "de90ff03e8ee4a8ab5bfa1e9f46a4aa0",
   "architecture": "efficientnet_b0",
-  "val_accuracy": 0.8410326086956522,
-  "test_loss": 0.5761869651651018,
-  "test_accuracy": 0.8299264104660671,
+  "val_accuracy": 0.9320652173913043,
+  "compared_versions": [
+    "12",
+    "11",
+    "8",
+    "10",
+    "9"
+  ],
+  "test_loss": 0.25697494927528736,
+  "test_accuracy": 0.9176887435268466,
   "num_classes": 37,
   "image_size": 224,
   "input_name": "input",
@@ -25,5 +32,5 @@
     "inside_onnx": true
   },
   "tracking_uri": "https://ametsmarti--mlops-labs-mlflow-serve.us-east.modal.run",
-  "exported_at": "2026-12-06T11:08:16.390001+00:00"
+  "exported_at": "2026-12-07T00:14:06.620308+00:00"
 }
