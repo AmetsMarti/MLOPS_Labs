@@ -33,14 +33,22 @@ Set `MLFLOW_TRACKING_URI` in `.env` to the URL printed by Modal.
 ### Training and model selection
 
 ```bash
-uv run --env-file .env --group train python -m training.train --epochs 3
+for arch in mobilenet_v2 mobilenet_v3_small resnet18 efficientnet_b0; do
+  uv run --env-file .env --group train python -m training.train --architecture $arch --epochs 3
+done
 uv run --env-file .env --group train python -m training.search --n-trials 10 --epochs 3 --final-epochs 10
 uv run --env-file .env --group train python -m training.select
 ```
 
-`training.select` writes `model/model.onnx`, `model/class_labels.json` and
-`model/metadata.json`, and sets the `champion` alias on the best registered
-version.
+`training.train` registers one baseline version per architecture and
+`training.search` registers the retrained best configuration of the study.
+`training.select` compares every registered version by validation accuracy
+(ties are broken by validation loss), logs the comparison as `model_selection.json`, writes `model/model.onnx`,
+`model/class_labels.json` and `model/metadata.json`, and sets the `champion`
+alias on the best version.
+
+The backbone is frozen and its BatchNorm layers stay in evaluation mode during
+training, so only the new classification head changes.
 
 In the MLflow UI, enable **Show nested runs** to see each Optuna trial under the
 study run. The parent run stores `search_space.json` and `trials.csv`; each child

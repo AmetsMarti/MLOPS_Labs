@@ -4,6 +4,8 @@ import torch
 from torch import nn, optim
 from torch.utils.data import DataLoader
 
+from training.model import freeze_batch_norm
+
 History = dict[str, list[float]]
 EpochCallback = Callable[[int, History], None]
 
@@ -16,6 +18,7 @@ def train_one_epoch(
     device: torch.device,
 ) -> tuple[float, float]:
     model.train()
+    freeze_batch_norm(model)
     total_loss = 0.0
     correct = 0
     total = 0

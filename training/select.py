@@ -25,11 +25,17 @@ from training.config import (
 from training.data import build_test_loader
 from training.engine import evaluate
 
+Candidate = tuple[float, ModelVersion, Run]
 
-def select_best_version(
-    client: MlflowClient,
-) -> tuple[float, ModelVersion, Run]:
-    candidates: list[tuple[float, ModelVersion, Run]] = []
+
+def selection_key(candidate: Candidate) -> tuple[float, float]:
+    val_accuracy, _, run = candidate
+    val_loss = run.data.metrics.get("val_loss", float("inf"))
+    return val_accuracy, -val_loss
+
+
+def collect_candidates(client: MlflowClient) -> list[Candidate]:
+    candidates: list[Candidate] = []
     for version in client.search_model_versions(f"name='{MODEL_NAME}'"):
         run = client.get_run(version.run_id)
         val_accuracy = run.data.metrics.get("val_accuracy")
@@ -40,7 +46,24 @@ def select_best_version(
         raise click.ClickException(
             f"No registered versions of {MODEL_NAME} have a val_accuracy metric"
         )
-    return max(candidates, key=lambda candidate: candidate[0])
+    return sorted(candidates, key=selection_key, reverse=True)
+
+
+def describe_candidates(candidates: list[Candidate]) -> list[dict[str, object]]:
+    return [
+        {
+            "version": version.version,
+            "run_id": run.info.run_id,
+            "run_name": run.info.run_name,
+            "architecture": run.data.params.get("architecture"),
+            "batch_size": run.data.params.get("batch_size"),
+            "learning_rate": run.data.params.get("learning_rate"),
+            "epochs": run.data.params.get("epochs"),
+            "val_accuracy": val_accuracy,
+            "val_loss": run.data.metrics.get("val_loss"),
+        }
+        for val_accuracy, version, run in candidates
+    ]
 
 
 def load_class_labels(client: MlflowClient, run_id: str) -> list[str]:
@@ -134,7 +157,14 @@ def main(
     mlflow.set_tracking_uri(tracking_uri)
     client = MlflowClient()
 
-    val_accuracy, version, run = select_best_version(client)
+    candidates = collect_candidates(client)
+    comparison = describe_candidates(candidates)
+    for row in comparison:
+        click.echo(
+            f"version {row['version']}: {row['architecture']} "
+            f"val_accuracy={row['val_accuracy']:.4f} ({row['run_name']})"
+        )
+    val_accuracy, version, run = candidates[0]
     class_names = load_class_labels(client, run.info.run_id)
     model = mlflow.pytorch.load_model(f"models:/{MODEL_NAME}/{version.version}")
     test_loss, test_accuracy, dataset_class_names = evaluate_test(
@@ -148,6 +178,10 @@ def main(
     with mlflow.start_run(run_id=run.info.run_id):
         mlflow.log_metrics({"test_loss": test_loss, "test_accuracy": test_accuracy})
         mlflow.set_tag("selected_for_export", "true")
+        mlflow.log_dict(
+            {"selected_version": version.version, "candidates": comparison},
+            "model_selection.json",
+        )
 
     model_dir.mkdir(parents=True, exist_ok=True)
     export_onnx(model, model_dir / "model.onnx")
@@ -158,6 +192,7 @@ def main(
         "run_id": run.info.run_id,
         "architecture": run.data.params.get("architecture"),
         "val_accuracy": val_accuracy,
+        "compared_versions": [row["version"] for row in comparison],
         "test_loss": test_loss,
         "test_accuracy": test_accuracy,
         "num_classes": len(class_names),
