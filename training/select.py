@@ -28,6 +28,12 @@ from training.engine import evaluate
 Candidate = tuple[float, ModelVersion, Run]
 
 
+def selection_key(candidate: Candidate) -> tuple[float, float]:
+    val_accuracy, _, run = candidate
+    val_loss = run.data.metrics.get("val_loss", float("inf"))
+    return val_accuracy, -val_loss
+
+
 def collect_candidates(client: MlflowClient) -> list[Candidate]:
     candidates: list[Candidate] = []
     for version in client.search_model_versions(f"name='{MODEL_NAME}'"):
@@ -40,7 +46,7 @@ def collect_candidates(client: MlflowClient) -> list[Candidate]:
         raise click.ClickException(
             f"No registered versions of {MODEL_NAME} have a val_accuracy metric"
         )
-    return sorted(candidates, key=lambda candidate: candidate[0], reverse=True)
+    return sorted(candidates, key=selection_key, reverse=True)
 
 
 def describe_candidates(candidates: list[Candidate]) -> list[dict[str, object]]:
@@ -54,6 +60,7 @@ def describe_candidates(candidates: list[Candidate]) -> list[dict[str, object]]:
             "learning_rate": run.data.params.get("learning_rate"),
             "epochs": run.data.params.get("epochs"),
             "val_accuracy": val_accuracy,
+            "val_loss": run.data.metrics.get("val_loss"),
         }
         for val_accuracy, version, run in candidates
     ]

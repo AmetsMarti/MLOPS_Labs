@@ -42,8 +42,8 @@ uv run --env-file .env --group train python -m training.select
 
 `training.train` registers one baseline version per architecture and
 `training.search` registers the retrained best configuration of the study.
-`training.select` compares every registered version by validation accuracy,
-logs the comparison as `model_selection.json`, writes `model/model.onnx`,
+`training.select` compares every registered version by validation accuracy
+(ties are broken by validation loss), logs the comparison as `model_selection.json`, writes `model/model.onnx`,
 `model/class_labels.json` and `model/metadata.json`, and sets the `champion`
 alias on the best version.
 
